@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InterviewSDK — Embeddable Architecture Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #060810;
+    --surface: #0d1117;
+    --surface2: #111822;
+    --border: #1e2d42;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --accent3: #10b981;
+    --accent4: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --dim: #1a2535;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ===== HEADER ===== */
+  header {
+    position: relative;
+    padding: 60px 48px 48px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(135deg, #060810 0%, #0a0f1e 100%);
+    overflow: hidden;
+    z-index: 1;
+  }
+
+  header::after {
+    content: '';
+    position: absolute;
+    top: -80px; right: -80px;
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(0,212,255,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--accent);
+    background: rgba(0,212,255,0.08);
+    border: 1px solid rgba(0,212,255,0.25);
+    padding: 4px 12px;
+    border-radius: 2px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  .badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  header h1 {
+    font-family: var(--sans);
+    font-size: clamp(32px, 5vw, 56px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    color: #fff;
+    margin-bottom: 16px;
+  }
+
+  header h1 span { color: var(--accent); }
+
+  header p {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--muted);
+    max-width: 600px;
+    line-height: 1.7;
+  }
+
+  /* ===== NAV TABS ===== */
+  .nav-tabs {
+    display: flex;
+    gap: 0;
+    padding: 0 48px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .nav-tab {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    padding: 16px 20px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: all 0.2s;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    background: none;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+  }
+
+  .nav-tab:hover { color: var(--text); }
+  .nav-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ===== SECTIONS ===== */
+  .section {
+    display: none;
+    padding: 48px;
+    position: relative;
+    z-index: 1;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .section.active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .section-title {
+    font-family: var(--sans);
+    font-size: 22px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 8px;
+    letter-spacing: -0.02em;
+  }
+
+  .section-sub {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 36px;
+    line-height: 1.6;
+  }
+
+  /* ===== ARCHITECTURE DIAGRAM ===== */
+  .arch-diagram {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 700px;
+    margin-bottom: 40px;
+  }
+
+  .arch-layer {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 24px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface2);
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .arch-layer::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+  }
+
+  .arch-layer.l1::before { background: var(--accent); }
+  .arch-layer.l2::before { background: var(--accent2); }
+  .arch-layer.l3::before { background: var(--accent3); }
+  .arch-layer.l4::before { background: var(--accent4); }
+  .arch-layer.l5::before { background: #f43f5e; }
+
+  .arch-layer:hover {
+    background: #151f30;
+    border-color: #2a3f5a;
+    transform: translateX(4px);
+  }
+
+  .arch-layer.expanded { background: #0f1e33; }
+
+  .layer-icon {
+    font-size: 18px;
+    width: 36px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .layer-info { flex: 1; }
+
+  .layer-name {
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 2px;
+  }
+
+  .layer-desc {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .layer-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.05);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .arch-connector {
+    width: 2px;
+    height: 16px;
+    background: linear-gradient(to bottom, var(--border), transparent);
+    margin-left: 36px;
+  }
+
+  .layer-detail {
+    display: none;
+    padding: 16px 24px 16px 52px;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-top: none;
+    margin-top: -4px;
+    margin-bottom: 4px;
+  }
+
+  .layer-detail.open { display: block; }
+
+  .layer-detail p {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #94a3b8;
+    line-height: 1.8;
+  }
+
+  /* ===== CODE BLOCKS ===== */
+  .code-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+
+  .code-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    background: #0a1020;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .code-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  .code-dots {
+    display: flex;
+    gap: 5px;
+  }
+
+  .dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+  }
+  .dot-r { background: #ff5f57; }
+  .dot-y { background: #febc2e; }
+  .dot-g { background: #28c840; }
+
+  .code-body {
+    padding: 20px 24px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.9;
+    overflow-x: auto;
+  }
+
+  .kw { color: #7c3aed; }
+  .fn { color: #00d4ff; }
+  .str { color: #10b981; }
+  .cm { color: #475569; }
+  .prop { color: #f59e0b; }
+  .num { color: #f43f5e; }
+  .type { color: #818cf8; }
+
+  /* ===== BUNDLE CARDS ===== */
+  .bundle-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .bundle-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+    text-align: center;
+    transition: all 0.2s;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .bundle-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .bundle-card.esm::after { background: var(--accent); }
+  .bundle-card.cjs::after { background: var(--accent2); }
+  .bundle-card.umd::after { background: var(--accent3); }
+
+  .bundle-card:hover { transform: translateY(-2px); border-color: #2a3f5a; }
+
+  .bundle-label {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    letter-spacing: 0.02em;
+  }
+
+  .bundle-card.esm .bundle-label { color: var(--accent); }
+  .bundle-card.cjs .bundle-label { color: var(--accent2); }
+  .bundle-card.umd .bundle-label { color: var(--accent3); }
+
+  .bundle-desc {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .bundle-size {
+    margin-top: 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent3);
+  }
+
+  /* ===== THEME PREVIEW ===== */
+  .theme-demo {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+
+  .theme-controls {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+
+  .color-swatch {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--surface);
+    transition: all 0.2s;
+  }
+
+  .color-swatch:hover { border-color: var(--accent); color: var(--text); }
+  .color-swatch.active { border-color: var(--accent); color: var(--accent); }
+
+  .swatch-dot {
+    width: 12px; height: 12px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .sdk-preview {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    transition: all 0.4s ease;
+  }
+
+  .sdk-preview-header {
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+
+  .sdk-preview-logo {
+    width: 24px; height: 24px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 800;
+    color: #fff;
+  }
+
+  .sdk-preview-title {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .sdk-preview-body { padding: 20px; }
+
+  .sdk-step-indicator {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+
+  .step-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+  }
+  .step-dot.active { background: var(--sdk-primary, #00d4ff); }
+
+  .sdk-fake-btn {
+    display: inline-block;
+    padding: 10px 20px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: #fff;
+    background: var(--sdk-primary, #00d4ff);
+    cursor: pointer;
+    margin-top: 12px;
+    transition: opacity 0.2s;
+  }
+
+  .sdk-fake-btn:hover { opacity: 0.85; }
+
+  .sdk-fake-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: rgba(255,255,255,0.5);
+    margin-bottom: 6px;
+  }
+
+  .sdk-fake-input {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 3px;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.05);
+    color: rgba(255,255,255,0.7);
+    font-family: var(--mono);
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+
+  /* ===== EVENT HOOKS ===== */
+  .events-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+
+  .event-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 18px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .event-card:hover { border-color: var(--accent); background: #0f1e33; }
+
+  .event-name {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+
+  .event-desc {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .event-badge {
+    position: absolute;
+    top: 12px; right: 12px;
+    font-family: var(--mono);
+    font-size: 9px;
+    padding: 2px 7px;
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.2);
+    color: var(--accent);
+    border-radius: 2px;
+  }
+
+  /* ===== INTEGRATION TABS ===== */
+  .int-tabs {
+    display: flex;
+    gap: 2px;
+    margin-bottom: -1px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .int-tab {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 8px 16px;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 3px 3px 0 0;
+    background: var(--surface);
+    color: var(--muted);
+    transition: all 0.15s;
+    letter-spacing: 0.04em;
+  }
+
+  .int-tab.active { background: #0d1117; color: var(--accent); border-color: var(--border); border-bottom-color: #0d1117; }
+
+  .int-content { display: none; }
+  .int-content.active { display: block; }
+
+  /* ===== VERSIONING ===== */
+  .version-timeline {
+    position: relative;
+    padding-left: 32px;
+    margin-bottom: 32px;
+  }
+
+  .version-timeline::before {
+    content: '';
+    position: absolute;
+    left: 8px; top: 0; bottom: 0;
+    width: 1px;
+    background: linear-gradient(to bottom, var(--accent), var(--accent2), var(--accent3));
+  }
+
+  .version-item {
+    position: relative;
+    margin-bottom: 28px;
+  }
+
+  .version-item::before {
+    content: '';
+    position: absolute;
+    left: -28px; top: 6px;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: var(--bg);
+  }
+
+  .version-item:nth-child(2)::before { border-color: var(--accent2); }
+  .version-item:nth-child(3)::before { border-color: var(--accent3); }
+
+  .version-num {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+
+  .version-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    margin-bottom: 8px;
+  }
+
+  .version-label.major { background: rgba(124,58,237,0.15); color: var(--accent2); border: 1px solid rgba(124,58,237,0.3); }
+  .version-label.minor { background: rgba(0,212,255,0.1); color: var(--accent); border: 1px solid rgba(0,212,255,0.2); }
+  .version-label.patch { background: rgba(16,185,129,0.1); color: var(--accent3); border: 1px solid rgba(16,185,129,0.2); }
+
+  .version-changes {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+
+  .version-changes li {
+    list-style: none;
+    padding-left: 12px;
+    position: relative;
+  }
+
+  .version-changes li::before {
+    content: '→';
+    position: absolute;
+    left: 0;
+    color: var(--border);
+  }
+
+  /* ===== REPO STRUCTURE ===== */
+  .repo-tree {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 2;
+    color: var(--text);
+  }
+
+  .tree-dir { color: var(--accent); }
+  .tree-file { color: var(--muted); }
+  .tree-note { color: #475569; font-size: 10px; }
+
+  /* ===== WEBRTC FLOW ===== */
+  .flow-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-width: 600px;
+    margin-bottom: 32px;
+  }
+
+  .flow-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 16px 20px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    transition: all 0.15s;
+    cursor: default;
+  }
+
+  .flow-step:hover { background: #111e2e; border-color: #2a3f5a; }
+
+  .flow-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.2);
+    width: 28px; height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 3px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .flow-text-title {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 3px;
+  }
+
+  .flow-text-desc {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* ===== DIVIDERS ===== */
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 36px 0;
+  }
+
+  .label-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .label-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    background: rgba(0,212,255,0.06);
+    border: 1px solid rgba(0,212,255,0.15);
+    padding: 3px 10px;
+    border-radius: 2px;
+  }
+
+  .label-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 640px) {
+    header, .section { padding: 32px 20px; }
+    .nav-tabs { padding: 0 20px; }
+    .nav-tab { padding: 14px 12px; }
+  }
+
+  /* ===== LIVE LOG ===== */
+  .live-log {
+    background: #010508;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 16px 20px;
+    font-family: var(--mono);
+    font-size: 11px;
+    height: 120px;
+    overflow-y: auto;
+    margin-top: 16px;
+  }
+
+  .log-line { line-height: 1.8; }
+  .log-info { color: var(--accent); }
+  .log-success { color: var(--accent3); }
+  .log-warn { color: var(--accent4); }
+  .log-event { color: var(--accent2); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge">Architecture Demo · InterviewSDK v1.0</div>
+  <h1>Embeddable <span>WebRTC SDK</span><br>Architecture</h1>
+  <p>Technical deep-dive into converting a Next.js 14 interactive interview platform into a lightweight, framework-agnostic SDK. Drop-in embed for any B2B customer app.</p>
+</header>
+
+<nav class="nav-tabs">
+  <button class="nav-tab active" onclick="switchTab('arch')">01 Architecture</button>
+  <button class="nav-tab" onclick="switchTab('api')">02 Public API</button>
+  <button class="nav-tab" onclick="switchTab('bundle')">03 Bundling</button>
+  <button class="nav-tab" onclick="switchTab('webrtc')">04 WebRTC</button>
+  <button class="nav-tab" onclick="switchTab('theme')">05 Theming</button>
+  <button class="nav-tab" onclick="switchTab('integrations')">06 Integrations</button>
+  <button class="nav-tab" onclick="switchTab('versioning')">07 Versioning</button>
+  <button class="nav-tab" onclick="switchTab('repo')">08 Repo</button>
+</nav>
+
+<!-- ===== 01 ARCHITECTURE ===== -->
+<section id="arch" class="section active">
+  <div class="section-title">SDK System Architecture</div>
+  <div class="section-sub">Five isolation layers that prevent CSS/JS conflicts with any host application. Click each layer to expand details.</div>
+
+  <div class="arch-diagram">
+    <div class="arch-layer l1" onclick="toggleLayer('l-host')">
+      <div class="layer-icon">🌐</div>
+      <div class="layer-info">
+        <div class="layer-name">Host Application</div>
+        <div class="layer-desc">Customer's React / Vue / Angular / Vanilla app</div>
+      </div>
+      <div class="layer-tag">EXTERNAL</div>
+    </div>
+    <div id="l-host" class="layer-detail">
+      <p>The customer's existing application. Could be Next.js, a Webflow site, a Rails app, or anything. The SDK makes zero assumptions about the host environment. It injects via a script tag or npm package and mounts to any DOM element the customer provides.</p>
+    </div>
+
+    <div class="arch-connector"></div>
+
+    <div class="arch-layer l2" onclick="toggleLayer('l-loader')">
+      <div class="layer-icon">📦</div>
+      <div class="layer-info">
+        <div class="layer-name">SDK Loader</div>
+        <div class="layer-desc">init() bootstrapper · API key validation · locale setup</div>
+      </div>
+      <div class="layer-tag">UMD / ESM</div>
+    </div>
+    <div id="l-loader" class="layer-detail">
+      <p>Lightweight entry point (~4 KB gzipped). Validates the API key against the backend, loads locale strings lazily (i18next), and sets up the global InterviewSDK namespace. It is the only piece that touches window on script-tag installs.</p>
+    </div>
+
+    <div class="arch-connector"></div>
+
+    <div class="arch-layer l3" onclick="toggleLayer('l-isolation')">
+      <div class="layer-icon">🛡️</div>
+      <div class="layer-info">
+        <div class="layer-name">Shadow DOM / iframe Renderer</div>
+        <div class="layer-desc">CSS isolation · zero global style leakage · sandboxed execution</div>
+      </div>
+      <div class="layer-tag">ISOLATION</div>
+    </div>
+    <div id="l-isolation" class="layer-detail">
+      <p>Shadow DOM mode: styles are scoped inside the shadow root — host Tailwind or Bootstrap classes cannot leak in or out. iframe mode: a sandboxed iframe renders the entire SDK in a separate browsing context. SDK consumers choose mode via the isolationMode config option. Default is Shadow DOM for same-origin SPA hosts, iframe for cross-origin or server-rendered hosts.</p>
+    </div>
+
+    <div class="arch-connector"></div>
+
+    <div class="arch-layer l4" onclick="toggleLayer('l-core')">
+      <div class="layer-icon">⚙️</div>
+      <div class="layer-info">
+        <div class="layer-name">Core SDK Runtime</div>
+        <div class="layer-desc">React 18 tree · multi-step form flow · state machine · event emitter</div>
+      </div>
+      <div class="layer-tag">REACT 18</div>
+    </div>
+    <div id="l-core" class="layer-detail">
+      <p>The extracted Next.js UI lives here, converted to a standalone React tree. All routing is replaced with a step-based state machine (XState or a custom reducer). Components use CSS custom properties for theming instead of Tailwind config. React Query connects to the backend APIs. The React tree is framework-internal and never exposed to the host.</p>
+    </div>
+
+    <div class="arch-connector"></div>
+
+    <div class="arch-layer l5" onclick="toggleLayer('l-webrtc')">
+      <div class="layer-icon">📡</div>
+      <div class="layer-info">
+        <div class="layer-name">WebRTC Session Manager</div>
+        <div class="layer-desc">@vapi-ai/web · Daily.co · media permissions · device health checks</div>
+      </div>
+      <div class="layer-tag">WebRTC</div>
+    </div>
+    <div id="l-webrtc" class="layer-detail">
+      <p>Wraps @vapi-ai/web and the Daily.co SDK in a session manager that handles device permission requests, camera/mic health checks via mic-check, and graceful teardown. Session events are mapped to SDK events (onReady, onComplete, onError) which bubble up through the event emitter to the host app's callbacks.</p>
+    </div>
+  </div>
+
+  <div class="label-row"><div class="label-tag">Isolation Model</div><div class="label-line"></div></div>
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title">sdk/isolation/shadow-renderer.ts</div>
+      <div class="code-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+    </div>
+    <div class="code-body">
+<span class="kw">export function</span> <span class="fn">createShadowRoot</span>(<span class="prop">container</span>: HTMLElement) {<br>
+&nbsp;&nbsp;<span class="kw">const</span> <span class="prop">host</span> = document.<span class="fn">createElement</span>(<span class="str">'div'</span>);<br>
+&nbsp;&nbsp;host.<span class="fn">setAttribute</span>(<span class="str">'data-sdk'</span>, <span class="str">'interview-sdk'</span>);<br>
+&nbsp;&nbsp;<span class="kw">const</span> <span class="prop">shadow</span> = host.<span class="fn">attachShadow</span>({ mode: <span class="str">'closed'</span> });<br>
+&nbsp;&nbsp;<span class="cm">// Inject scoped styles — host CSS cannot penetrate</span><br>
+&nbsp;&nbsp;<span class="kw">const</span> <span class="prop">style</span> = document.<span class="fn">createElement</span>(<span class="str">'style'</span>);<br>
+&nbsp;&nbsp;style.textContent = <span class="fn">getSDKStyles</span>(); <span class="cm">// runtime-generated from theme config</span><br>
+&nbsp;&nbsp;shadow.<span class="fn">appendChild</span>(style);<br>
+&nbsp;&nbsp;container.<span class="fn">appendChild</span>(host);<br>
+&nbsp;&nbsp;<span class="kw">return</span> shadow;<br>
+}
+    </div>
+  </div>
+</section>
+
+<!-- ===== 02 PUBLIC API ===== -->
+<section id="api" class="section">
+  <div class="section-title">Public SDK API</div>
+  <div class="section-sub">Minimal surface area. Two calls to go from zero to a running interview session inside any host app.</div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title">sdk/index.ts — Public API surface</div>
+      <div class="code-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+    </div>
+    <div class="code-body">
+<span class="cm">// ① Bootstrap — call once, typically on app load</span><br>
+<span class="type">InterviewSDK</span>.<span class="fn">init</span>({<br>
+&nbsp;&nbsp;<span class="prop">apiKey</span>: <span class="str">"CLIENT_KEY_FROM_DASHBOARD"</span>,<br>
+&nbsp;&nbsp;<span class="prop">locale</span>: <span class="str">"en"</span>,&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cm">// supports 10 locales</span><br>
+&nbsp;&nbsp;<span class="prop">isolationMode</span>: <span class="str">"shadow"</span>,&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cm">// "shadow" | "iframe"</span><br>
+});<br><br>
+<span class="cm">// ② Mount — call to render the widget into any container</span><br>
+<span class="kw">const</span> <span class="prop">session</span> = <span class="type">InterviewSDK</span>.<span class="fn">mount</span>(<span class="str">"#interview-container"</span>, {<br>
+&nbsp;&nbsp;<span class="prop">theme</span>: {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">primaryColor</span>: <span class="str">"#6366f1"</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">fontFamily</span>: <span class="str">"'Inter', sans-serif"</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">logoUrl</span>: <span class="str">"https://customer.com/logo.svg"</span>,<br>
+&nbsp;&nbsp;},<br>
+&nbsp;&nbsp;<span class="prop">candidate</span>: { <span class="prop">name</span>: <span class="str">"Alex Johnson"</span>, <span class="prop">email</span>: <span class="str">"alex@example.com"</span> },<br>
+&nbsp;&nbsp;<span class="prop">jobId</span>: <span class="str">"job_8f2a4c"</span>,<br>
+&nbsp;&nbsp;<span class="cm">// ③ Lifecycle callbacks</span><br>
+&nbsp;&nbsp;<span class="prop">onReady</span>: () => console.<span class="fn">log</span>(<span class="str">"SDK mounted, camera ready"</span>),<br>
+&nbsp;&nbsp;<span class="prop">onStepChange</span>: (<span class="prop">step</span>) => analytics.<span class="fn">track</span>(<span class="str">"step"</span>, { step }),<br>
+&nbsp;&nbsp;<span class="prop">onComplete</span>: (<span class="prop">result</span>) => router.<span class="fn">push</span>(<span class="str">"/thank-you"</span>),<br>
+&nbsp;&nbsp;<span class="prop">onError</span>: (<span class="prop">err</span>) => errorLogger.<span class="fn">capture</span>(err),<br>
+});<br><br>
+<span class="cm">// ④ Programmatic control</span><br>
+session.<span class="fn">unmount</span>();&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cm">// clean teardown</span><br>
+session.<span class="fn">setTheme</span>({ <span class="prop">primaryColor</span>: <span class="str">"#10b981"</span> });&nbsp;<span class="cm">// live re-theme</span>
+    </div>
+  </div>
+
+  <div class="label-row"><div class="label-tag">Event Hooks</div><div class="label-line"></div></div>
+  <div class="events-grid">
+    <div class="event-card">
+      <div class="event-badge">ASYNC</div>
+      <div class="event-name">onReady</div>
+      <div class="event-desc">Fires when the SDK is fully mounted, WebRTC devices are checked, and the first step is rendered. Safe to show the container.</div>
+    </div>
+    <div class="event-card">
+      <div class="event-badge">SYNC</div>
+      <div class="event-name">onStepChange</div>
+      <div class="event-desc">Fires on each form step transition. Receives <code style="color:var(--accent)">{ step, total, label }</code>. Use for progress tracking or analytics.</div>
+    </div>
+    <div class="event-card">
+      <div class="event-badge">ASYNC</div>
+      <div class="event-name">onComplete</div>
+      <div class="event-desc">Fires when the interview session ends successfully. Receives the session result payload. Redirect or show a thank-you screen.</div>
+    </div>
+    <div class="event-card">
+      <div class="event-badge">SYNC</div>
+      <div class="event-name">onError</div>
+      <div class="event-desc">Fires on any unrecoverable error. Receives a typed <code style="color:var(--accent)">SDKError</code> with code and message. Log to Sentry or handle in UI.</div>
+    </div>
+  </div>
+
+  <div class="label-row"><div class="label-tag">Live Event Log Demo</div><div class="label-line"></div></div>
+  <button onclick="runDemo()" style="font-family:var(--mono);font-size:12px;padding:10px 20px;background:var(--accent);color:#000;border:none;border-radius:3px;cursor:pointer;font-weight:600;">▶ Simulate SDK Lifecycle</button>
+  <div class="live-log" id="liveLog">
+    <div class="log-line" style="color:var(--muted)">// Click the button above to simulate SDK events...</div>
+  </div>
+</section>
+
+<!-- ===== 03 BUNDLING ===== -->
+<section id="bundle" class="section">
+  <div class="section-title">Build Pipeline & Bundling</div>
+  <div class="section-sub">Vite library mode produces three bundle formats from a single source. Tree-shakeable with full TypeScript declarations.</div>
+
+  <div class="bundle-grid">
+    <div class="bundle-card esm">
+      <div class="bundle-label">ESM</div>
+      <div class="bundle-desc">ES Module format for modern bundlers (Webpack 5, Vite, Rollup). Enables full tree-shaking in customer builds.</div>
+      <div class="bundle-size">~42 KB gzipped</div>
+    </div>
+    <div class="bundle-card cjs">
+      <div class="bundle-label">CJS</div>
+      <div class="bundle-desc">CommonJS for Node.js-based SSR environments, Jest tests, and legacy bundlers that need require() support.</div>
+      <div class="bundle-size">~47 KB gzipped</div>
+    </div>
+    <div class="bundle-card umd">
+      <div class="bundle-label">UMD</div>
+      <div class="bundle-desc">Universal Module Definition for direct &lt;script&gt; tag installs. Exposes window.InterviewSDK globally.</div>
+      <div class="bundle-size">~58 KB gzipped</div>
+    </div>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title">vite.config.ts — Library build config</div>
+      <div class="code-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+    </div>
+    <div class="code-body">
+<span class="kw">import</span> { defineConfig } <span class="kw">from</span> <span class="str">'vite'</span>;<br>
+<span class="kw">import</span> react <span class="kw">from</span> <span class="str">'@vitejs/plugin-react'</span>;<br>
+<span class="kw">import</span> dts <span class="kw">from</span> <span class="str">'vite-plugin-dts'</span>;<br><br>
+<span class="kw">export default</span> <span class="fn">defineConfig</span>({<br>
+&nbsp;&nbsp;<span class="prop">plugins</span>: [<span class="fn">react</span>(), <span class="fn">dts</span>({ insertTypesEntry: <span class="kw">true</span> })],<br>
+&nbsp;&nbsp;<span class="prop">build</span>: {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">lib</span>: {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">entry</span>: <span class="str">'src/index.ts'</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">name</span>: <span class="str">'InterviewSDK'</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">formats</span>: [<span class="str">'es'</span>, <span class="str">'cjs'</span>, <span class="str">'umd'</span>],<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">fileName</span>: (fmt) => <span class="str">`interview-sdk.<span class="fn">${fmt}</span>.js`</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;},<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">rollupOptions</span>: {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">external</span>: [<span class="str">'react'</span>, <span class="str">'react-dom'</span>], <span class="cm">// peer deps, not bundled</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">output</span>: { <span class="prop">globals</span>: { react: <span class="str">'React'</span> } },<br>
+&nbsp;&nbsp;&nbsp;&nbsp;},<br>
+&nbsp;&nbsp;},<br>
+});
+    </div>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title">package.json — Exports map</div>
+      <div class="code-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+    </div>
+    <div class="code-body">
+{<br>
+&nbsp;&nbsp;<span class="prop">"name"</span>: <span class="str">"@heymilo/interview-sdk"</span>,<br>
+&nbsp;&nbsp;<span class="prop">"version"</span>: <span class="str">"1.0.0"</span>,<br>
+&nbsp;&nbsp;<span class="prop">"exports"</span>: {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">"."</span>: {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">"import"</span>: <span class="str">"./dist/interview-sdk.es.js"</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">"require"</span>: <span class="str">"./dist/interview-sdk.cjs.js"</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">"types"</span>: <span class="str">"./dist/index.d.ts"</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;}<br>
+&nbsp;&nbsp;},<br>
+&nbsp;&nbsp;<span class="prop">"sideEffects"</span>: <span class="kw">false</span>,&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cm">// enables tree-shaking</span><br>
+&nbsp;&nbsp;<span class="prop">"peerDependencies"</span>: { <span class="prop">"react"</span>: <span class="str">"^18"</span> }<br>
+}
+    </div>
+  </div>
+</section>
+
+<!-- ===== 04 WEBRTC ===== -->
+<section id="webrtc" class="section">
+  <div class="section-title">WebRTC Session Management</div>
+  <div class="section-sub">Encapsulated Daily.co + VAPI session lifecycle with device permission handling, health checks, and event surfacing.</div>
+
+  <div class="flow-steps">
+    <div class="flow-step">
+      <div class="flow-num">01</div>
+      <div>
+        <div class="flow-text-title">Device Permission Request</div>
+        <div class="flow-text-desc">SDK requests camera and microphone access inside the isolated Shadow DOM / iframe context. Permissions are scoped to the SDK origin, not the host app.</div>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">02</div>
+      <div>
+        <div class="flow-text-title">Hardware Health Check</div>
+        <div class="flow-text-desc">mic-check validates audio input levels and device availability. react-webcam confirms video stream. SDK surfaces device errors via onError before starting.</div>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">03</div>
+      <div>
+        <div class="flow-text-title">VAPI Session Init</div>
+        <div class="flow-text-desc">@vapi-ai/web connects to the voice AI backend. Session token obtained from the SDK backend via API key authentication. Session state stored in the Core Runtime.</div>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">04</div>
+      <div>
+        <div class="flow-text-title">Daily.co Video Room</div>
+        <div class="flow-text-desc">Daily.co room is provisioned per session. The Daily iframe mounts inside the SDK isolation layer, not in the host page. ICE candidates are handled within the sandboxed context.</div>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">05</div>
+      <div>
+        <div class="flow-text-title">Event Bridge to Host</div>
+        <div class="flow-text-desc">Internal WebRTC events (call-started, speech-detected, call-ended) map to SDK public events (onReady, onComplete, onError) and fire the host app's callbacks.</div>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">06</div>
+      <div>
+        <div class="flow-text-title">Graceful Teardown</div>
+        <div class="flow-text-desc">session.unmount() stops all media tracks, closes the Daily room, terminates the VAPI session, and removes the Shadow DOM host node. No memory leaks in the host app.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title">sdk/webrtc/session-manager.ts</div>
+      <div class="code-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+    </div>
+    <div class="code-body">
+<span class="kw">class</span> <span class="type">WebRTCSessionManager</span> {<br>
+&nbsp;&nbsp;<span class="kw">async</span> <span class="fn">start</span>(<span class="prop">config</span>: <span class="type">SessionConfig</span>) {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">await</span> <span class="fn">checkDeviceHealth</span>();&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cm">// mic-check + webcam</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">const</span> <span class="prop">token</span> = <span class="kw">await</span> <span class="fn">fetchSessionToken</span>(config.apiKey);<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">await</span> vapi.<span class="fn">start</span>({ token });<br>
+&nbsp;&nbsp;&nbsp;&nbsp;vapi.<span class="fn">on</span>(<span class="str">'call-end'</span>, () => <span class="kw">this</span>.<span class="fn">emit</span>(<span class="str">'complete'</span>));<br>
+&nbsp;&nbsp;&nbsp;&nbsp;vapi.<span class="fn">on</span>(<span class="str">'error'</span>, (e) => <span class="kw">this</span>.<span class="fn">emit</span>(<span class="str">'error'</span>, e));<br>
+&nbsp;&nbsp;}<br><br>
+&nbsp;&nbsp;<span class="fn">teardown</span>() {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;vapi.<span class="fn">stop</span>();<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="cm">// stop all active media tracks</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;navigator.mediaDevices.<span class="fn">getUserMedia</span>({ audio: <span class="kw">true</span>, video: <span class="kw">true</span> })<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.<span class="fn">then</span>(s => s.<span class="fn">getTracks</span>().<span class="fn">forEach</span>(t => t.<span class="fn">stop</span>()));<br>
+&nbsp;&nbsp;}<br>
+}
+    </div>
+  </div>
+</section>
+
+<!-- ===== 05 THEMING ===== -->
+<section id="theme" class="section">
+  <div class="section-title">Theming & White-Labeling</div>
+  <div class="section-sub">Runtime CSS custom properties — customers override colors, fonts, and logos without touching SDK internals.</div>
+
+  <div class="theme-demo">
+    <div class="section-title" style="font-size:15px;margin-bottom:16px;">Live Theme Preview</div>
+    <div class="theme-controls">
+      <div class="color-swatch active" onclick="applyTheme('#00d4ff','#0d1117','HM')" data-id="cyan">
+        <div class="swatch-dot" style="background:#00d4ff"></div> Default
+      </div>
+      <div class="color-swatch" onclick="applyTheme('#6366f1','#0f0f1a','IN')" data-id="indigo">
+        <div class="swatch-dot" style="background:#6366f1"></div> Indigo
+      </div>
+      <div class="color-swatch" onclick="applyTheme('#10b981','#061410','GR')" data-id="green">
+        <div class="swatch-dot" style="background:#10b981"></div> Emerald
+      </div>
+      <div class="color-swatch" onclick="applyTheme('#f59e0b','#120d00','AM')" data-id="amber">
+        <div class="swatch-dot" style="background:#f59e0b"></div> Amber
+      </div>
+    </div>
+
+    <div class="sdk-preview" id="sdkPreview" style="background:#0d1117;">
+      <div class="sdk-preview-header" id="sdkHeader" style="background:#111822;">
+        <div class="sdk-preview-logo" id="sdkLogo" style="background:#00d4ff;color:#000;">HM</div>
+        <div class="sdk-preview-title" id="sdkTitle">HeyMilo Interview</div>
+      </div>
+      <div class="sdk-preview-body">
+        <div class="sdk-step-indicator">
+          <div class="step-dot active" id="sdkDot1"></div>
+          <div class="step-dot" id="sdkDot2"></div>
+          <div class="step-dot" id="sdkDot3"></div>
+          <div class="step-dot" id="sdkDot4"></div>
+        </div>
+        <div class="sdk-fake-label" id="sdkLabel">Step 1 of 4 — Candidate Info</div>
+        <input class="sdk-fake-input" placeholder="Full Name" readonly>
+        <input class="sdk-fake-input" placeholder="Email Address" readonly>
+        <div class="sdk-fake-btn" id="sdkBtn" style="background:#00d4ff;color:#000;">Continue →</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title">sdk/theme/runtime-theme.ts — CSS variable injection</div>
+      <div class="code-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+    </div>
+    <div class="code-body">
+<span class="cm">// Customer-provided theme maps to CSS variables</span><br>
+<span class="kw">export function</span> <span class="fn">applyTheme</span>(<span class="prop">root</span>: ShadowRoot, <span class="prop">theme</span>: <span class="type">ThemeConfig</span>) {<br>
+&nbsp;&nbsp;<span class="kw">const</span> <span class="prop">style</span> = root.<span class="fn">querySelector</span>(<span class="str">'#sdk-theme'</span>)!;<br>
+&nbsp;&nbsp;style.textContent = <span class="str">`<br>
+&nbsp;&nbsp;&nbsp;&nbsp;:host {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;--sdk-primary-color: <span class="fn">${theme.primaryColor}</span>;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;--sdk-font-family: <span class="fn">${theme.fontFamily}</span>;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;--sdk-logo-url: url(<span class="fn">${theme.logoUrl}</span>);<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;--sdk-bg-color: <span class="fn">${theme.bgColor ?? '#ffffff'}</span>;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;--sdk-border-radius: <span class="fn">${theme.borderRadius ?? '8px'}</span>;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;}<br>
+&nbsp;&nbsp;`</span>;<br>
+}
+    </div>
+  </div>
+</section>
+
+<!-- ===== 06 INTEGRATIONS ===== -->
+<section id="integrations" class="section">
+  <div class="section-title">Multi-Framework Integration</div>
+  <div class="section-sub">One SDK, four integration patterns. Framework-agnostic core with optional thin wrappers.</div>
+
+  <div class="int-tabs">
+    <div class="int-tab active" onclick="switchInt('vanilla')">Vanilla JS</div>
+    <div class="int-tab" onclick="switchInt('react')">React</div>
+    <div class="int-tab" onclick="switchInt('vue')">Vue 3</div>
+    <div class="int-tab" onclick="switchInt('angular')">Angular</div>
+  </div>
+
+  <div id="int-vanilla" class="int-content active">
+    <div class="code-block" style="border-radius:0 4px 4px 4px">
+      <div class="code-header"><div class="code-title">index.html — Script tag install</div><div class="code-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div></div>
+      <div class="code-body">
+<span class="cm">&lt;!-- Add container --&gt;</span><br>
+&lt;<span class="fn">div</span> <span class="prop">id</span>=<span class="str">"interview-widget"</span>&gt;&lt;/<span class="fn">div</span>&gt;<br><br>
+<span class="cm">&lt;!-- Load SDK --&gt;</span><br>
+&lt;<span class="fn">script</span> <span class="prop">src</span>=<span class="str">"https://cdn.heymilo.ai/sdk/v1/interview-sdk.umd.js"</span>&gt;&lt;/<span class="fn">script</span>&gt;<br>
+&lt;<span class="fn">script</span>&gt;<br>
+&nbsp;&nbsp;<span class="type">InterviewSDK</span>.<span class="fn">init</span>({ <span class="prop">apiKey</span>: <span class="str">"YOUR_KEY"</span> });<br>
+&nbsp;&nbsp;<span class="type">InterviewSDK</span>.<span class="fn">mount</span>(<span class="str">"#interview-widget"</span>, {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">jobId</span>: <span class="str">"job_abc123"</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">onComplete</span>: (r) => { window.location.href = <span class="str">"/done"</span>; }<br>
+&nbsp;&nbsp;});<br>
+&lt;/<span class="fn">script</span>&gt;
+      </div>
+    </div>
+  </div>
+
+  <div id="int-react" class="int-content">
+    <div class="code-block" style="border-radius:0 4px 4px 4px">
+      <div class="code-header"><div class="code-title">InterviewWidget.tsx — React wrapper</div><div class="code-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div></div>
+      <div class="code-body">
+<span class="kw">import</span> { useEffect, useRef } <span class="kw">from</span> <span class="str">'react'</span>;<br>
+<span class="kw">import</span> { InterviewSDK } <span class="kw">from</span> <span class="str">'@heymilo/interview-sdk'</span>;<br><br>
+<span class="kw">export function</span> <span class="fn">InterviewWidget</span>({ <span class="prop">jobId</span>, <span class="prop">onDone</span> }) {<br>
+&nbsp;&nbsp;<span class="kw">const</span> <span class="prop">ref</span> = <span class="fn">useRef</span>&lt;HTMLDivElement&gt;(<span class="kw">null</span>);<br><br>
+&nbsp;&nbsp;<span class="fn">useEffect</span>(() => {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="type">InterviewSDK</span>.<span class="fn">init</span>({ <span class="prop">apiKey</span>: process.env.<span class="prop">NEXT_PUBLIC_SDK_KEY</span> });<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">const</span> <span class="prop">s</span> = <span class="type">InterviewSDK</span>.<span class="fn">mount</span>(ref.current!, {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;jobId,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">onComplete</span>: onDone,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;});<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">return</span> () => s.<span class="fn">unmount</span>();&nbsp;&nbsp;<span class="cm">// cleanup on unmount</span><br>
+&nbsp;&nbsp;}, [jobId]);<br><br>
+&nbsp;&nbsp;<span class="kw">return</span> &lt;<span class="fn">div</span> ref={ref} style={{ height: <span class="str">'600px'</span> }} /&gt;;<br>
+}
+      </div>
+    </div>
+  </div>
+
+  <div id="int-vue" class="int-content">
+    <div class="code-block" style="border-radius:0 4px 4px 4px">
+      <div class="code-header"><div class="code-title">InterviewWidget.vue</div><div class="code-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div></div>
+      <div class="code-body">
+&lt;<span class="fn">script</span> setup&gt;<br>
+<span class="kw">import</span> { onMounted, onUnmounted, ref } <span class="kw">from</span> <span class="str">'vue'</span>;<br>
+<span class="kw">import</span> { InterviewSDK } <span class="kw">from</span> <span class="str">'@heymilo/interview-sdk'</span>;<br><br>
+<span class="kw">const</span> <span class="prop">container</span> = <span class="fn">ref</span>(<span class="kw">null</span>);<br>
+<span class="kw">let</span> <span class="prop">session</span>;<br><br>
+<span class="fn">onMounted</span>(() => {<br>
+&nbsp;&nbsp;<span class="type">InterviewSDK</span>.<span class="fn">init</span>({ <span class="prop">apiKey</span>: <span class="kw">import</span>.meta.env.<span class="prop">VITE_SDK_KEY</span> });<br>
+&nbsp;&nbsp;session = <span class="type">InterviewSDK</span>.<span class="fn">mount</span>(container.value, {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">onComplete</span>: () => emit(<span class="str">'done'</span>),<br>
+&nbsp;&nbsp;});<br>
+});<br><br>
+<span class="fn">onUnmounted</span>(() => session?.<span class="fn">unmount</span>());<br>
+&lt;/<span class="fn">script</span>&gt;<br><br>
+&lt;<span class="fn">template</span>&gt;<br>
+&nbsp;&nbsp;&lt;<span class="fn">div</span> ref="container" class="interview-wrapper" /&gt;<br>
+&lt;/<span class="fn">template</span>&gt;
+      </div>
+    </div>
+  </div>
+
+  <div id="int-angular" class="int-content">
+    <div class="code-block" style="border-radius:0 4px 4px 4px">
+      <div class="code-header"><div class="code-title">interview-widget.component.ts</div><div class="code-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div></div>
+      <div class="code-body">
+<span class="kw">import</span> { Component, ElementRef, OnDestroy, OnInit } <span class="kw">from</span> <span class="str">'@angular/core'</span>;<br>
+<span class="kw">import</span> { InterviewSDK, SDKSession } <span class="kw">from</span> <span class="str">'@heymilo/interview-sdk'</span>;<br><br>
+@<span class="fn">Component</span>({ selector: <span class="str">'app-interview'</span>, template: <span class="str">'&lt;div&gt;&lt;/div&gt;'</span> })<br>
+<span class="kw">export class</span> <span class="type">InterviewWidgetComponent</span> <span class="kw">implements</span> <span class="type">OnInit</span>, <span class="type">OnDestroy</span> {<br>
+&nbsp;&nbsp;<span class="kw">private</span> <span class="prop">session</span>!: <span class="type">SDKSession</span>;<br><br>
+&nbsp;&nbsp;<span class="fn">constructor</span>(<span class="kw">private</span> <span class="prop">el</span>: <span class="type">ElementRef</span>) {}<br><br>
+&nbsp;&nbsp;<span class="fn">ngOnInit</span>() {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="type">InterviewSDK</span>.<span class="fn">init</span>({ <span class="prop">apiKey</span>: environment.<span class="prop">sdkKey</span> });<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">this</span>.session = <span class="type">InterviewSDK</span>.<span class="fn">mount</span>(<span class="kw">this</span>.el.nativeElement, {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">onComplete</span>: () => <span class="kw">this</span>.<span class="fn">onDone</span>(),<br>
+&nbsp;&nbsp;&nbsp;&nbsp;});<br>
+&nbsp;&nbsp;}<br><br>
+&nbsp;&nbsp;<span class="fn">ngOnDestroy</span>() { <span class="kw">this</span>.session.<span class="fn">unmount</span>(); }<br>
+}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 07 VERSIONING ===== -->
+<section id="versioning" class="section">
+  <div class="section-title">Semantic Versioning & npm Publishing</div>
+  <div class="section-sub">Conventional commits → automated CHANGELOG → semantic-release publishes to npm on every merge to main.</div>
+
+  <div class="version-timeline">
+    <div class="version-item">
+      <div class="version-num">v1.0.0</div>
+      <div class="version-label major">● Major — Breaking changes</div>
+      <ul class="version-changes">
+        <li>Initial public SDK release</li>
+        <li>Shadow DOM and iframe isolation modes</li>
+        <li>init() + mount() public API</li>
+        <li>WebRTC session management (VAPI + Daily.co)</li>
+        <li>ESM, CJS, UMD bundles with TS declarations</li>
+      </ul>
+    </div>
+    <div class="version-item">
+      <div class="version-num">v1.1.0</div>
+      <div class="version-label minor">● Minor — New features</div>
+      <ul class="version-changes">
+        <li>session.setTheme() live re-theming API</li>
+        <li>Additional locale support (Hindi, Punjabi, Italian)</li>
+        <li>onStepChange event with step metadata</li>
+        <li>React wrapper package (@heymilo/interview-sdk-react)</li>
+      </ul>
+    </div>
+    <div class="version-item">
+      <div class="version-num">v2.0.0</div>
+      <div class="version-label major">● Major — Breaking changes</div>
+      <ul class="version-changes">
+        <li>Multi-session support (mount multiple instances)</li>
+        <li>Plugin architecture for custom step components</li>
+        <li>PostHog analytics removed from SDK bundle (opt-in)</li>
+        <li>Renamed config keys (semver-breaking)</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title">.github/workflows/release.yml — CI/CD pipeline</div>
+      <div class="code-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+    </div>
+    <div class="code-body">
+<span class="prop">on</span>: { push: { branches: [<span class="str">'main'</span>] } }<br><br>
+<span class="prop">jobs</span>:<br>
+&nbsp;&nbsp;<span class="prop">release</span>:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">steps</span>:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;- <span class="prop">uses</span>: actions/checkout@v4<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;- <span class="prop">run</span>: <span class="str">npm ci && npm run build && npm test</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;- <span class="prop">uses</span>: cycjimmy/semantic-release-action@v4<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">env</span>:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">GITHUB_TOKEN</span>: ${{ secrets.GITHUB_TOKEN }}<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">NPM_TOKEN</span>: ${{ secrets.NPM_TOKEN }}<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cm"># → bumps version, generates CHANGELOG, tags, publishes to npm</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 08 REPO ===== -->
+<section id="repo" class="section">
+  <div class="section-title">Repository Structure</div>
+  <div class="section-sub">Monorepo layout using pnpm workspaces. SDK core, React wrapper, and integration examples as separate packages.</div>
+
+  <div class="repo-tree">
+<span class="tree-dir">react-embeddable-sdk-architecture-demo/</span><br>
+├── <span class="tree-dir">packages/</span><br>
+│&nbsp;&nbsp; ├── <span class="tree-dir">sdk-core/</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="tree-note">← framework-agnostic core</span><br>
+│&nbsp;&nbsp; │&nbsp;&nbsp; ├── <span class="tree-dir">src/</span><br>
+│&nbsp;&nbsp; │&nbsp;&nbsp; │&nbsp;&nbsp; ├── <span class="tree-file">index.ts</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="tree-note">← public API entry</span><br>
+│&nbsp;&nbsp; │&nbsp;&nbsp; │&nbsp;&nbsp; ├── <span class="tree-dir">isolation/</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="tree-note">← Shadow DOM + iframe</span><br>
+│&nbsp;&nbsp; │&nbsp;&nbsp; │&nbsp;&nbsp; ├── <span class="tree-dir">webrtc/</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="tree-note">← VAPI + Daily.co</span><br>
+│&nbsp;&nbsp; │&nbsp;&nbsp; │&nbsp;&nbsp; ├── <span class="tree-dir">theme/</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="tree-note">← CSS var runtime</span><br>
+│&nbsp;&nbsp; │&nbsp;&nbsp; │&nbsp;&nbsp; ├── <span class="tree-dir">i18n/</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="tree-note">← 10 locale bundles</span><br>
+│&nbsp;&nbsp; │&nbsp;&nbsp; │&nbsp;&nbsp; └── <span class="tree-dir">components/</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="tree-note">← extracted Next.js UI</span><br>
+│&nbsp;&nbsp; │&nbsp;&nbsp; └── <span class="tree-file">vite.config.ts</span><br>
+│&nbsp;&nbsp; ├── <span class="tree-dir">sdk-react/</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="tree-note">← React wrapper</span><br>
+│&nbsp;&nbsp; └── <span class="tree-dir">examples/</span><br>
+│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ├── <span class="tree-dir">vanilla-js/</span><br>
+│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ├── <span class="tree-dir">react-nextjs/</span><br>
+│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ├── <span class="tree-dir">vue3/</span><br>
+│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; └── <span class="tree-dir">angular/</span><br>
+├── <span class="tree-file">sdk-demo-dashboard.html</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="tree-note">← this file</span><br>
+├── <span class="tree-file">README.md</span><br>
+├── <span class="tree-file">pnpm-workspace.yaml</span><br>
+└── <span class="tree-file">.github/workflows/release.yml</span>
+  </div>
+
+  <hr class="divider">
+
+  <div class="label-row"><div class="label-tag">README excerpt</div><div class="label-line"></div></div>
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title">README.md</div>
+      <div class="code-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+    </div>
+    <div class="code-body">
+<span class="cm"># @heymilo/interview-sdk</span><br><br>
+Embeddable WebRTC interview SDK for B2B integrations.<br>
+Drop into any React, Vue, Angular, or vanilla JS app.<br><br>
+<span class="cm">## Install</span><br>
+<span class="str">npm install @heymilo/interview-sdk</span><br><br>
+<span class="cm">## Quick Start</span><br>
+<span class="kw">import</span> { InterviewSDK } <span class="kw">from</span> <span class="str">'@heymilo/interview-sdk'</span>;<br><br>
+<span class="type">InterviewSDK</span>.<span class="fn">init</span>({ <span class="prop">apiKey</span>: <span class="str">'YOUR_KEY'</span> });<br>
+<span class="type">InterviewSDK</span>.<span class="fn">mount</span>(<span class="str">'#container'</span>, { <span class="prop">onComplete</span>: console.log });
+    </div>
+  </div>
+</section>
+
+<script>
+  // Tab switching
+  function switchTab(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    const tabs = document.querySelectorAll('.nav-tab');
+    const map = { arch: 0, api: 1, bundle: 2, webrtc: 3, theme: 4, integrations: 5, versioning: 6, repo: 7 };
+    tabs[map[id]].classList.add('active');
+  }
+
+  // Layer expand/collapse
+  function toggleLayer(id) {
+    const el = document.getElementById(id);
+    el.classList.toggle('open');
+  }
+
+  // Integration sub-tabs
+  function switchInt(id) {
+    document.querySelectorAll('.int-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.int-content').forEach(c => c.classList.remove('active'));
+    document.getElementById('int-' + id).classList.add('active');
+    event.target.classList.add('active');
+  }
+
+  // Theme preview
+  function applyTheme(color, bg, label) {
+    document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+    event.currentTarget.classList.add('active');
+
+    const preview = document.getElementById('sdkPreview');
+    const header = document.getElementById('sdkHeader');
+    const logo = document.getElementById('sdkLogo');
+    const btn = document.getElementById('sdkBtn');
+    const dot1 = document.getElementById('sdkDot1');
+
+    preview.style.background = bg;
+    header.style.background = bg === '#0d1117' ? '#111822' : bg;
+    logo.style.background = color;
+    logo.style.color = '#fff';
+    logo.textContent = label;
+    btn.style.background = color;
+    btn.style.color = (color === '#f59e0b' || color === '#10b981') ? '#000' : '#fff';
+    dot1.style.background = color;
+  }
+
+  // Live event log demo
+  const logLines = [
+    { cls: 'log-info',    text: '[InterviewSDK] init() called with apiKey: CLIENT_KEY_***' },
+    { cls: 'log-info',    text: '[InterviewSDK] Validating API key...' },
+    { cls: 'log-success', text: '[InterviewSDK] API key valid. Locale: en. Tenant: HeyMilo.' },
+    { cls: 'log-info',    text: '[InterviewSDK] mount() called on #interview-container' },
+    { cls: 'log-info',    text: '[Shadow DOM] Creating shadow root in closed mode...' },
+    { cls: 'log-success', text: '[Shadow DOM] Isolation layer created. Host CSS blocked.' },
+    { cls: 'log-info',    text: '[WebRTC] Requesting device permissions (camera + mic)...' },
+    { cls: 'log-success', text: '[WebRTC] Permissions granted.' },
+    { cls: 'log-info',    text: '[WebRTC] Running mic-check health scan...' },
+    { cls: 'log-success', text: '[WebRTC] Device health OK. AudioLevel: 0.72, VideoFPS: 30' },
+    { cls: 'log-event',   text: '[SDK Event] onReady fired → host callback executed' },
+    { cls: 'log-info',    text: '[Step] Rendering step 1/4: Candidate Info' },
+    { cls: 'log-event',   text: '[SDK Event] onStepChange fired → { step: 1, total: 4 }' },
+    { cls: 'log-info',    text: '[Step] Rendering step 2/4: Device Check' },
+    { cls: 'log-event',   text: '[SDK Event] onStepChange fired → { step: 2, total: 4 }' },
+    { cls: 'log-info',    text: '[VAPI] Connecting to voice session...' },
+    { cls: 'log-success', text: '[VAPI] Session started. SessionID: sess_9f3a2c' },
+    { cls: 'log-info',    text: '[Daily.co] Provisioning video room...' },
+    { cls: 'log-success', text: '[Daily.co] Room ready. ICE connection established.' },
+    { cls: 'log-event',   text: '[SDK Event] onStepChange fired → { step: 4, total: 4 }' },
+    { cls: 'log-success', text: '[VAPI] call-end received. Session complete.' },
+    { cls: 'log-event',   text: '[SDK Event] onComplete fired → result: { score: 87, duration: 342s }' },
+    { cls: 'log-info',    text: '[SDK] Teardown initiated. Stopping media tracks...' },
+    { cls: 'log-success', text: '[SDK] Unmounted cleanly. Shadow root removed.' },
+  ];
+
+  function runDemo() {
+    const log = document.getElementById('liveLog');
+    log.innerHTML = '';
+    let i = 0;
+    const interval = setInterval(() => {
+      if (i >= logLines.length) { clearInterval(interval); return; }
+      const line = document.createElement('div');
+      line.className = 'log-line ' + logLines[i].cls;
+      line.textContent = logLines[i].text;
+      log.appendChild(line);
+      log.scrollTop = log.scrollHeight;
+      i++;
+    }, 200);
+  }
+</script>
+</body>
+</html>
